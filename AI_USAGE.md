@@ -31,7 +31,7 @@
 1. **Added CIDR support nobody asked for.** The spec says "a set of IP addresses". I spotted it in the plan and had it removed.
 2. **Stored the port list in every scan row.** It added `scans.ports` (an array of up to 4,266 ports per scan), when knowing the scan type (`quick` / `deep`) is enough. I pointed it out and it was dropped in migration `0002`.
 3. **Assumed "top 5000 ports" without checking the data.** nmap only ranks 4,259 ports, which the generator script revealed.
-4. **A race it said didn't exist, then a deadlock in its fix.** The plan claimed "close the scan when no targets remain" was race-free. Two workers finishing the last two targets together would have left the scan stuck forever. Its first fix (`FOR UPDATE` on the scan row) deadlocked against Postgres's foreign-key lock; the end-to-end worker test caught it. Fixed with `FOR NO KEY UPDATE`, and a test reproduces the race deterministically.
+4. **A race it said didn't exist, then a deadlock in its fix.** The plan claimed "close the scan when no targets remain" was race-free. Two workers finishing the last two targets together would have left the scan stuck forever. Its first fix (`FOR UPDATE` on the scan row) deadlocked against Postgres's foreign-key lock. Fixed with `FOR NO KEY UPDATE`, and a test reproduces the race deterministically. *How it was noticed:* by the AI itself, during step 4 (21:09–21:13). It departed from its own plan, wrote a test reproducing the race, and its worker test (`test_worker_scans_every_kind_of_target`) then hit the deadlock. I reviewed the fix afterwards.
 
 ## Verification
 - **Tests:** 91 automated, on real Postgres. They cover the API, the queue (concurrent claims, lease expiry, fencing), the race, and the full scan → change → rescan → diff flow.
