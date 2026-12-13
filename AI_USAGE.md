@@ -7,12 +7,13 @@
 - **Harness:** Claude Code CLI on WSL2, starting in plan mode
 - **IDE:** VS Code (Pylance, SonarQube)
 - **Config:** no `CLAUDE.md` or `AGENTS.md`; no MCPs used
-- **Time:** about 3h40m in total: ~2h in the agent session (20:22–22:30, per the transcript) and ~1h40m outside it. Breakdown: pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m.
+- **Time:** about 3h40m in total: ~2h in the agent session (20:22–22:26, per the transcript) and ~1h40m outside it. Breakdown: pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m.
 
 ## Process
 - **Plan first:** [`docs/PLAN.md`](docs/PLAN.md) (decisions, data model, API, failure handling, cuts). I answered every open question before any code was written.
 - **Build:** one step at a time, each tested and committed.
-- **Transcript:** [`docs/transcripts/session-2026-12-13.md`](docs/transcripts/session-2026-12-13.md) (redacted).
+- **Transcript:** [`docs/transcripts/session-main-2026-12-13.md`](docs/transcripts/session-main-2026-12-13.md) (main session, redacted).
+- **Not in the transcript:** a short follow-up session branched from it after 22:26 made doc fixes and strengthened one test. Its commits are `0249979`, `6be9519`, `6756053` and the one adding this transcript; that branch's transcript isn't included.
 
 **Key prompts** (my words, trimmed; full text in the transcript):
 1. `let's use fastapi, orm sqlalchemy / let's plan this`
@@ -38,7 +39,7 @@
 - **Chaos test:** I killed a worker mid-scan. Another worker took over after 53s and the scan completed.
 - **My part:**
   - Outside the agent session, I tested everything manually: every API endpoint via `/docs`, running scans end to end, and the Postgres tables in DBeaver.
-  - I reviewed the plan and every step, made all design calls, rejected 6 tool calls and interrupted 5 times. In total I sent 51 messages.
+  - I reviewed the plan and every step, made all design calls, rejected 6 tool calls and interrupted 5 times. In total I sent 52 messages.
 
 ## Reflection
 - **My ideas:** the stack, planning first, IPv4/hostname only, host access, scanning every IP of a hostname, the two scan modes, the controllable test server, the spec cross-check, the cuts, the sync API, storing only the scan type.
