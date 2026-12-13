@@ -29,7 +29,7 @@ def test_migration_downgrade_then_upgrade(pg_url):
 
 
 async def test_orm_roundtrip_with_inet_and_arrays(async_session):
-    scan = Scan(profile=ScanProfile.quick, ports=[22, 80, 443], target_count=1)
+    scan = Scan(profile=ScanProfile.quick, target_count=1)
     target = ScanTarget(
         target="db-01",
         target_kind=TargetKind.hostname,
@@ -74,8 +74,8 @@ async def test_server_defaults_allow_manual_inserts(async_session):
     scan_id = (
         await async_session.execute(
             text(
-                "INSERT INTO scans (id, profile, ports, target_count) "
-                "VALUES (gen_random_uuid(), 'quick', '{22}', 1) RETURNING id"
+                "INSERT INTO scans (id, profile, target_count) "
+                "VALUES (gen_random_uuid(), 'quick', 1) RETURNING id"
             )
         )
     ).scalar_one()
@@ -95,14 +95,14 @@ async def test_check_constraint_rejects_unknown_status(async_session):
     with pytest.raises(IntegrityError):
         await async_session.execute(
             text(
-                "INSERT INTO scans (id, status, profile, ports, target_count) "
-                "VALUES (gen_random_uuid(), 'bogus', 'quick', '{22}', 1)"
+                "INSERT INTO scans (id, status, profile, target_count) "
+                "VALUES (gen_random_uuid(), 'bogus', 'quick', 1)"
             )
         )
 
 
 async def test_target_unique_per_scan(async_session):
-    scan = Scan(profile=ScanProfile.quick, ports=[22], target_count=2)
+    scan = Scan(profile=ScanProfile.quick, target_count=2)
     scan.targets += [
         ScanTarget(target="10.0.0.1", target_kind=TargetKind.ipv4),
         ScanTarget(target="10.0.0.1", target_kind=TargetKind.ipv4),

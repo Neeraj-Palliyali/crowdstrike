@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query, Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.config import SettingsDep
+from app.config import Settings, SettingsDep
 from app.db import SessionDep
 from app.errors import FieldError, ProblemError
 from app.models import Scan, ScanResult, ScanStatus, ScanTarget, TargetKind, TargetStatus
@@ -36,12 +36,12 @@ def _progress(targets: list[ScanTarget]) -> Progress:
     return Progress(**counts)
 
 
-def _summary(scan: Scan) -> dict:
+def _summary(scan: Scan, settings: Settings) -> dict:
     return {
         "id": scan.id,
         "status": scan.status,
         "profile": scan.profile,
-        "port_count": len(scan.ports),
+        "port_count": len(profile_ports(scan.profile, settings)),
         "target_count": scan.target_count,
         "progress": _progress(scan.targets),
         "created_at": scan.created_at,
@@ -133,7 +133,6 @@ def create_scan(
 
     scan = Scan(
         profile=body.profile,
-        ports=profile_ports(body.profile, settings),
         target_count=len(parsed),
         targets=[
             ScanTarget(
@@ -148,15 +147,14 @@ def create_scan(
     session.commit()  # scan + all its queue rows in one transaction
     session.refresh(scan, ["created_at"])  # server default, set by Postgres
     response.headers["Location"] = f"/v1/scans/{scan.id}"
-    return ScanSummary(**_summary(scan))
+    return ScanSummary(**_summary(scan, settings))
 
 
 @router.get("/{scan_id}", response_model=ScanDetail, summary="Get a scan and its results")
-def get_scan(scan_id: uuid.UUID, session: SessionDep) -> ScanDetail:
+def get_scan(scan_id: uuid.UUID, session: SessionDep, settings: SettingsDep) -> ScanDetail:
     scan = _load_scan(session, scan_id, with_results=True)
     return ScanDetail(
-        **_summary(scan),
-        ports=scan.ports,
+        **_summary(scan, settings),
         targets=[_target_out(t) for t in scan.targets],
     )
 
@@ -171,6 +169,7 @@ def diff(
     from_id: uuid.UUID,
     to_id: uuid.UUID,
     session: SessionDep,
+    settings: SettingsDep,
     ip: Annotated[str | None, Query(description="Only this IPv4 address")] = None,
     changed_only: Annotated[bool, Query(description="Leave out hosts with no changes")] = False,
 ) -> ScanDiff:
@@ -209,7 +208,14 @@ def diff(
         ]
 
     a, b = scans["from"], scans["to"]
-    d = diff_scans(rows(a.id), rows(b.id), a.ports, b.ports, ip=ip, changed_only=changed_only)
+    d = diff_scans(
+        rows(a.id),
+        rows(b.id),
+        profile_ports(a.profile, settings),
+        profile_ports(b.profile, settings),
+        ip=ip,
+        changed_only=changed_only,
+    )
     return ScanDiff(
         from_scan=a.id,
         to_scan=b.id,

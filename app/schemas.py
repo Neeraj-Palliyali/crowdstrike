@@ -65,7 +65,6 @@ class TargetOut(BaseModel):
 
 
 class ScanDetail(ScanSummary):
-    ports: list[int]
     targets: list[TargetOut]
 
 

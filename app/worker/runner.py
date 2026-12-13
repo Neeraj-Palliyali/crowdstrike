@@ -8,11 +8,13 @@ import os
 import random
 import socket
 import uuid
+from collections.abc import Callable
 
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
-from app.models import TargetKind
+from app.models import ScanProfile, TargetKind
+from app.scanner.ports import profile_ports
 from app.scanner.resolve import GetAddrInfo, ResolveError, resolve_ipv4
 from app.scanner.tcp import scan_host
 from app.services.targets import NoAllowedIPs, TooManyIPs, plan_scan_ips
@@ -30,11 +32,14 @@ class Worker:
         *,
         worker_id: str | None = None,
         getaddrinfo: GetAddrInfo | None = None,
+        ports_for: Callable[[ScanProfile], list[int]] | None = None,
     ):
         self.s = settings
         self.sessions = sessionmaker
         self.id = worker_id or f"{socket.gethostname()}-{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self.getaddrinfo = getaddrinfo
+        # Port list comes from the scan's profile; injectable so tests can use ephemeral ports.
+        self.ports_for = ports_for or (lambda profile: profile_ports(profile, settings))
         self.global_sem = asyncio.Semaphore(settings.global_concurrency)
         self._stop = asyncio.Event()
 
@@ -138,12 +143,13 @@ class Worker:
             await self._fail(t, str(exc), retry=False, resolved=resolved)
             return
 
+        ports = self.ports_for(t.profile)
         try:
             results = await asyncio.gather(
                 *(
                     scan_host(
                         ip,
-                        t.ports,
+                        ports,
                         timeout=self.s.connect_timeout,
                         global_sem=self.global_sem,
                         per_host_limit=self.s.per_host_concurrency,

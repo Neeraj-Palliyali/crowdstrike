@@ -76,9 +76,8 @@ class Scan(Base):
         default=ScanStatus.queued,
         server_default=ScanStatus.queued.value,
     )
+    # The port list is derived from the profile (app/scanner/ports.py), not stored per scan.
     profile: Mapped[ScanProfile] = mapped_column(_enum(ScanProfile, "scan_profile"), nullable=False)
-    # Exact port set used, so results stay interpretable after profile definitions change.
-    ports: Mapped[list[int]] = mapped_column(ARRAY(Integer), nullable=False)
     target_count: Mapped[int] = mapped_column(Integer, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()

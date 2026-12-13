@@ -31,11 +31,10 @@ pytestmark = pytest.mark.integration
 LEASE, MAX = 60, 3
 
 
-async def make_scan(sm, targets, ports=(22,)) -> uuid.UUID:
+async def make_scan(sm, targets) -> uuid.UUID:
     async with sm() as s:
         scan = Scan(
             profile=ScanProfile.quick,
-            ports=list(ports),
             target_count=len(targets),
             targets=[
                 ScanTarget(
@@ -89,9 +88,9 @@ async def test_concurrent_claims_never_hand_out_a_target_twice(async_db_sessionm
 
 async def test_claim_marks_scan_running_and_returns_its_ports(async_db_sessionmaker):
     sm = async_db_sessionmaker
-    sid = await make_scan(sm, ["10.0.0.1"], ports=(22, 80))
+    sid = await make_scan(sm, ["10.0.0.1"])
     (t,) = await claim(sm, "w1")
-    assert (t.target, t.attempts, t.ports) == ("10.0.0.1", 1, [22, 80])
+    assert (t.target, t.attempts, t.profile) == ("10.0.0.1", 1, ScanProfile.quick)
     assert await scan_status(sm, sid) is ScanStatus.running
     assert await claim(sm, "w2") == []  # lease is live: nobody else gets it
 
@@ -230,7 +229,6 @@ async def test_worker_scans_every_kind_of_target(async_db_sessionmaker):
         sid = await make_scan(
             sm,
             ["127.0.0.1", "local-name", "nope", "public", "mixed"],
-            ports=(p_open, p_also_open, p_closed),
         )
         dns = fake_dns(
             {
@@ -240,7 +238,13 @@ async def test_worker_scans_every_kind_of_target(async_db_sessionmaker):
                 "mixed": ["127.0.0.2", "8.8.8.8"],
             }
         )
-        await Worker(worker_settings(), sm, worker_id="w", getaddrinfo=dns).run_until_idle()
+        await Worker(
+            worker_settings(),
+            sm,
+            worker_id="w",
+            getaddrinfo=dns,
+            ports_for=lambda profile: [p_open, p_also_open, p_closed],
+        ).run_until_idle()
     finally:
         await listeners.close_all()
 
@@ -288,8 +292,9 @@ async def test_worker_abandons_target_when_its_lease_is_taken(async_db_sessionma
 
 async def test_run_loop_and_stop(async_db_sessionmaker):
     sm = async_db_sessionmaker
-    sid = await make_scan(sm, ["127.0.0.1"], ports=tuple(free_ports(1)))
-    w = Worker(worker_settings(), sm, worker_id="w")
+    sid = await make_scan(sm, ["127.0.0.1"])
+    port = free_ports(1)
+    w = Worker(worker_settings(), sm, worker_id="w", ports_for=lambda profile: port)
     runner = asyncio.create_task(w.run())
     for _ in range(100):
         if await scan_status(sm, sid) is ScanStatus.completed:
@@ -317,7 +322,9 @@ async def test_end_to_end_submit_scan_close_port_rescan_diff(
 
     app.dependency_overrides[get_session] = session_override
     app.dependency_overrides[get_settings] = lambda: Settings()
-    worker = Worker(worker_settings(), async_db_sessionmaker, worker_id="w")
+    worker = Worker(
+        worker_settings(), async_db_sessionmaker, worker_id="w", ports_for=lambda p: [a, b, c]
+    )
     try:
         with TestClient(app) as client:
             first = client.post("/v1/scans", json={"targets": ["127.0.0.1"]}).json()["id"]

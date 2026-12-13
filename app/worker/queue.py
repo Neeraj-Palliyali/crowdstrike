@@ -12,7 +12,15 @@ from uuid import UUID
 from sqlalchemy import and_, exists, func, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Scan, ScanResult, ScanStatus, ScanTarget, TargetKind, TargetStatus
+from app.models import (
+    Scan,
+    ScanProfile,
+    ScanResult,
+    ScanStatus,
+    ScanTarget,
+    TargetKind,
+    TargetStatus,
+)
 
 
 @dataclass(frozen=True)
@@ -22,7 +30,7 @@ class Claimed:
     target: str
     kind: TargetKind
     attempts: int
-    ports: list[int]
+    profile: ScanProfile
 
 
 def _owned(target_id: int, worker_id: str):
@@ -84,12 +92,12 @@ async def claim(
         .where(Scan.id.in_(scan_ids), Scan.status == ScanStatus.queued)
         .values(status=ScanStatus.running, started_at=func.now())
     )
-    ports = dict(
-        (await session.execute(select(Scan.id, Scan.ports).where(Scan.id.in_(scan_ids)))).all()
+    profiles = dict(
+        (await session.execute(select(Scan.id, Scan.profile).where(Scan.id.in_(scan_ids)))).all()
     )
     await session.commit()
     return [
-        Claimed(r.id, r.scan_id, r.target, r.target_kind, r.attempts, ports[r.scan_id])
+        Claimed(r.id, r.scan_id, r.target, r.target_kind, r.attempts, profiles[r.scan_id])
         for r in sorted(rows, key=lambda r: r.id)
     ]
 

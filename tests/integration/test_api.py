@@ -82,7 +82,7 @@ def test_submit_returns_202_location_and_queues_every_target(client):
         ("10.0.0.5", "ipv4", ["10.0.0.5"]),
         ("db-01", "hostname", None),
     ]
-    assert len(detail["ports"]) == 114
+    assert "ports" not in detail  # derived from the profile, not stored or returned
 
 
 def test_invalid_targets_report_every_problem_and_queue_nothing(client, session):

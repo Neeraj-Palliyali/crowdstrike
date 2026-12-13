@@ -91,7 +91,7 @@ client ───▶ │  api (xN)    │ ─────────────
 | `id` | UUID PK | |
 | `status` | enum `queued \| running \| completed` | There is no scan-level `failed`. Failure is per target, and a scan always completes once every target is `done` or `failed`, so it can never hang. |
 | `profile` | enum `quick \| deep` | |
-| `ports` | `INT[]` | The exact port set used, so the scan stays reproducible after the profiles change. Up to 4,266 integers, about 17 KB per scan, which is acceptable. |
+| ~~`ports`~~ | ~~`INT[]`~~ | **Dropped after the build (migration `0002`, user decision):** the port list is derived from `profile`. Trade-off in CUT_CORNERS. |
 | `target_count` | int | |
 | `created_at`, `started_at`, `finished_at` | timestamptz | |
 
@@ -159,7 +159,7 @@ Everything is under `/v1`. Errors use **RFC 7807** `application/problem+json`, w
 ### `GET /v1/scans/{scan_id}`
 Returns:
 - status and timestamps
-- the port set used
+- the port count (from the profile)
 - progress counts (`pending`, `running`, `done`, `failed`)
 - per-target results, all returned in one response (there are at most 1000; pagination is a cut). Each target includes `target`, `status`, `resolved_ips`, `skipped_ips` (with a `warnings` entry when it isn't empty), `error`, `completed_at`, and a `results` list with `ip`, `open_ports` and `scanned_at` for each IP
 
@@ -386,7 +386,7 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 | | **Total** | **≈3h55m**, plus debugging slack |
 
 **Already cut** (each recorded in CUT_CORNERS.md):
-- Custom port lists: only the `quick` and `deep` profiles. The data model already stores each scan's exact port set, so adding them later needs no schema change.
+- Custom port lists: only the `quick` and `deep` profiles. Adding them later needs a nullable `scans.ports` column for custom scans.
 - docker-compose: kind is the only local environment.
 - Pagination of targets on `GET /v1/scans/{id}`: at most 1000 targets, so all are returned.
 - Hand-back on shutdown: on SIGTERM, workers just exit and lease expiry recovers their targets.
@@ -404,7 +404,7 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 - TCP connect only: no UDP, no SYN scanning, no banner or service detection. With more time, add a privileged SYN-scan worker pool (`NET_RAW`) behind the same scanner interface, and a banner grab on open ports.
 - No recurring or scheduled scans. With more time, add a `schedules` table and a scheduler loop (or a k8s CronJob) that submits scans through the API.
 - No `Idempotency-Key` on `POST /v1/scans`, so a client retry after a lost response can create a duplicate scan. With more time, store the key with a unique constraint and return the existing scan when it repeats.
-- No custom port lists, only the `quick` and `deep` profiles. With more time, add an optional `ports` field; `scans.ports` already stores each scan's exact set, so no schema change is needed.
+- No custom port lists, only the `quick` and `deep` profiles. With more time, add an optional `ports` field; custom scans would need a nullable `scans.ports` column (a small migration).
 - No docker-compose; kind is the only local environment. With more time, add a compose file for a faster loop that doesn't need k8s.
 - No pagination of targets on `GET /v1/scans/{id}`; up to 1000 are returned at once. With more time, add keyset pagination on `scan_targets.id`.
 - No hand-back on shutdown. On SIGTERM the worker just exits, so after a deploy running targets wait up to 60s for their leases to expire, and each reclaim uses one of 3 attempts. With more time, cancel in-flight work on SIGTERM and release it with `SET status='pending', attempts=attempts-1 WHERE worker_id=:me`.

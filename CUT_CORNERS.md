@@ -6,7 +6,7 @@ The time box was 3–4 hours. Scope was cut up front to fit it, rather than cut 
 | Cut | Impact | With more time |
 |---|---|---|
 | **No hand-back on shutdown** | On SIGTERM (deploy, scale-down) the worker just exits. Its running targets wait up to 60s for their leases to expire, and each reclaim uses one of 3 attempts. | Cancel in-flight work on SIGTERM and release it: `status='pending', attempts=attempts-1 WHERE worker_id=:me`. |
-| **No custom port lists** | Only the `quick` and `deep` profiles. A `ports` field gets a 422. | Add an optional `ports` field. `scans.ports` already stores each scan's exact set, so no schema change is needed. |
+| **No custom port lists** | Only the `quick` and `deep` profiles. A `ports` field gets a 422. | Add an optional `ports` field, stored as a nullable `scans.ports` column used only for custom scans (migration). |
 | **No docker-compose** | kind is the only packaged environment (processes can still be run by hand; see the README). | Add a compose file for a quick loop without Kubernetes. |
 | **No pagination on `GET /v1/scans/{id}`** | All targets (up to 1,000) come back in one response. | Keyset pagination on `scan_targets.id`. |
 | **No multi-IP demo in kind** | "Scan every IP of a hostname" is proven by tests only, not live. | A headless Service with 2 replicas of the test target. |
@@ -30,5 +30,6 @@ The time box was 3–4 hours. Scope was cut up front to fit it, rather than cut 
 | Single Postgres StatefulSet | No HA. A restart pauses the API (readiness fails) and the workers (they back off). | CloudNativePG with a replica and a pooler. |
 | Dev credentials, and Postgres exposed on the host | Convenient for DBeaver; unsafe anywhere shared. Exposure is limited to the `dev` overlay and bound to `127.0.0.1`. | External Secrets or sealed-secrets, and no NodePort outside dev. |
 | Logs only | No metrics, tracing or autoscaling. | Prometheus metrics (queue depth, scan latency, lease losses), OpenTelemetry, KEDA on queue depth. |
+| Scans store their profile, not their port list | If a profile definition changes (new ranking, `QUICK_TOP_N`, infra extras), old scans are read with the *current* definition: `port_count`, `ports_scanned` and diff coverage may then not match what was actually scanned. Open ports already recorded are unaffected. | Version the profiles (`scans.profile_version`) and keep old definitions, or snapshot the port list again. |
 | The port ranking is a snapshot | nmap's frequency data isn't refreshed. Its license (NPSL) needs checking before commercial use. | Regenerate in CI from a pinned nmap release, after a license review. |
 | Image size is 319 MB | Larger than necessary. | A distroless or alpine runtime stage. |

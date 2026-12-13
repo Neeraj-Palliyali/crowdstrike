@@ -692,13 +692,6 @@
             ],
             "title": "Finished At"
           },
-          "ports": {
-            "items": {
-              "type": "integer"
-            },
-            "type": "array",
-            "title": "Ports"
-          },
           "targets": {
             "items": {
               "$ref": "#/components/schemas/TargetOut"
@@ -718,7 +711,6 @@
           "created_at",
           "started_at",
           "finished_at",
-          "ports",
           "targets"
         ],
         "title": "ScanDetail"

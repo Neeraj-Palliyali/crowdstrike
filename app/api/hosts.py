@@ -8,9 +8,11 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from sqlalchemy import and_, or_, select, tuple_
 
+from app.config import SettingsDep
 from app.db import SessionDep
 from app.errors import ProblemError
 from app.models import Scan, ScanResult, ScanTarget
+from app.scanner.ports import profile_ports
 from app.schemas import HostHistory, HostScan
 from app.services.targets import InvalidTarget, parse_ipv4
 
@@ -41,6 +43,7 @@ def _decode_cursor(cursor: str) -> tuple[datetime, int]:
 def host_history(
     ip: str,
     session: SessionDep,
+    settings: SettingsDep,
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
     before: Annotated[str | None, Query(description="next_cursor from the previous page")] = None,
 ) -> HostHistory:
@@ -61,7 +64,6 @@ def host_history(
             ScanResult.open_ports,
             ScanTarget.target,
             Scan.profile,
-            Scan.ports,
         )
         .join(ScanTarget, ScanTarget.id == ScanResult.scan_target_id)
         .join(Scan, Scan.id == ScanResult.scan_id)
@@ -101,7 +103,7 @@ def host_history(
                 profile=r.profile,
                 scanned_at=r.scanned_at,
                 open_ports=sorted(r.open_ports),
-                ports_scanned=len(r.ports),
+                ports_scanned=len(profile_ports(r.profile, settings)),
                 via_targets=[r.target],
             )
         else:  # merge duplicate rows of one scan (union of observations)

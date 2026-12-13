@@ -22,14 +22,15 @@ These are the choices the spec leaves open, each with its reasoning. The full de
 
 | Table | Holds | Why |
 |---|---|---|
-| `scans` | One row per scan, with the **exact port list** used | Results stay interpretable after profile definitions change |
+| `scans` | One row per scan, with its **profile** (`quick` or `deep`); the port list is derived from the profile, not stored | Smaller rows; the profile is what users choose and compare |
 | `scan_targets` | One row per submitted target; **also the queue** | Leases, attempts and errors live per target |
 | `scan_results` | One row per **scanned IP**, `open_ports INT[]` | One hostname can resolve to several IPs, and history and diffs are keyed by IP |
 
 **Why `open_ports INT[]` instead of a row per port:**
 - It's about 10× fewer rows and index entries when there are millions of scans per host.
 - A diff becomes a set operation.
-- Closed ports are implied: anything in `scans.ports` that isn't in `open_ports`.
+- Closed ports are implied: anything in the scan profile's port list that isn't in `open_ports`.
+- **Trade-off:** if a profile definition changes later, old scans are interpreted with the current definition (see CUT_CORNERS). The port list was stored per scan at first; it was dropped during review (migration `0002`).
 
 ## Queue: a Postgres table with `SKIP LOCKED`
 - **Enqueueing is transactional.** A scan and all its targets are inserted in one transaction, so no job is ever lost or orphaned.
