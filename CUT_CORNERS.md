@@ -12,7 +12,7 @@ The time box was 3–4h. Scope was cut up front to fit it.
 | No docker-compose | Add one for a quick loop without k8s |
 | No pagination of targets in `GET /v1/scans/{id}` (max 1000) | Keyset pagination |
 | Scans store their profile, not their port list: if a profile changes, old scans are read with the new one | Version the profiles |
-| Queue is FIFO across scans: a big scan delays small ones submitted after it | Round-robin: claim by position within each scan (`ORDER BY seq, id`) |
+| Queue is FIFO across scans: a big scan delays small ones submitted after it | Round-robin: add a new `seq` column (each target's position within its scan) and claim `ORDER BY seq, id`, with aging so big scans still finish |
 | No authentication | OIDC or mTLS at the ingress |
 | No idempotency key: a retried submit can create a duplicate scan | `Idempotency-Key` header |
 | A crashed worker restarts the whole target | Save progress per IP |
