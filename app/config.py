@@ -41,7 +41,7 @@ class Settings(BaseSettings):
 
     # Worker / queue
     lease_seconds: int = 60
-    heartbeat_seconds: int = 20
+    heartbeat_seconds: float = 20
     max_attempts: int = 3
     claim_batch: int = 10
     poll_interval: float = 1.0
