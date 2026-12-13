@@ -28,9 +28,8 @@
 
 ## Where the AI was wrong
 1. **Added CIDR support nobody asked for.** The spec says "a set of IP addresses". I spotted it in the plan and had it removed.
-2. **Weak crash handling.** On shutdown it planned to "finish in-flight work", which a 5-minute scan can't do in k8s's 30s. It also didn't fence result writes and had no cleanup for targets out of retries. My question "what happens if a pod breaks mid run?" exposed all three.
-3. **A race, then a deadlock.** It claimed "close the scan when done" was race-free, but two workers finishing together would leave the scan stuck forever. Its first fix deadlocked against Postgres foreign-key locks. A test caught the deadlock, and `FOR NO KEY UPDATE` fixed both.
-4. **Assumed "top 5000 ports" without checking the data.** nmap only ranks 4,259 ports, which the generator script revealed.
+2. **Stored the port list in every scan row.** It added `scans.ports` (an array of up to 4,266 ports per scan), when knowing the scan type (`quick` / `deep`) is enough. I pointed it out and it was dropped in migration `0002`.
+3. **Assumed "top 5000 ports" without checking the data.** nmap only ranks 4,259 ports, which the generator script revealed.
 
 ## Verification
 - **Tests:** 89 automated, on real Postgres. They cover the API, the queue (concurrent claims, lease expiry, fencing), the race, and the full scan → change → rescan → diff flow.
