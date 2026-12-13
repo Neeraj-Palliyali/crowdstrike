@@ -37,7 +37,7 @@
 - **Chaos test:** I killed a worker mid-scan. Another worker took over after 53s and the scan completed.
 - **My part:**
   - I tested everything manually: every API endpoint via `/docs`, running scans end to end, and the Postgres tables in DBeaver.
-  - I reviewed the plan and every step, made all design calls, rejected 5 tool calls and interrupted 4 times. In total I sent 25 messages.
+  - I reviewed the plan and every step, made all design calls, rejected 6 tool calls and interrupted 5 times. In total I sent 51 messages.
 
 ## Reflection
 - **My ideas:** the stack, planning first, IPv4/hostname only, host access, scanning every IP of a hostname, the two scan modes, the controllable test server, the spec cross-check, the cuts, the sync API, storing only the scan type.
