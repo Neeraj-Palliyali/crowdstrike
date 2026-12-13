@@ -223,8 +223,12 @@ def worker_settings(**kw) -> Settings:
 async def test_worker_scans_every_kind_of_target(async_db_sessionmaker):
     sm = async_db_sessionmaker
     listeners = ListenerManager(host="127.0.0.1")
+    # A second loopback address with a *different* open set, so the "mixed" hostname's
+    # allowed IP is checked against real ground truth, not just "it was scanned".
+    listeners_2 = ListenerManager(host="127.0.0.2")
     p_open, p_also_open, p_closed = free_ports(3)
     await listeners.set({p_open, p_also_open})
+    await listeners_2.set({p_also_open})
     try:
         sid = await make_scan(
             sm,
@@ -247,6 +251,7 @@ async def test_worker_scans_every_kind_of_target(async_db_sessionmaker):
         ).run_until_idle()
     finally:
         await listeners.close_all()
+        await listeners_2.close_all()
 
     assert await scan_status(sm, sid) is ScanStatus.completed
     async with sm() as s:
@@ -259,8 +264,8 @@ async def test_worker_scans_every_kind_of_target(async_db_sessionmaker):
     expected = sorted([p_open, p_also_open])
     assert by_target[("127.0.0.1", "127.0.0.1")] == expected
     assert by_target[("local-name", "127.0.0.1")] == expected
-    # Allowed IP was scanned (row exists; nothing listens on 127.0.0.2), public one skipped.
-    assert by_target[("mixed", "127.0.0.2")] == []
+    # Allowed IP scanned with its own ground truth; the public IP skipped, never connected.
+    assert by_target[("mixed", "127.0.0.2")] == [p_also_open]
     assert ("mixed", "8.8.8.8") not in by_target
     assert [str(ip) for ip in rows["mixed"].skipped_ips] == ["8.8.8.8"]
     assert rows["nope"].status is TargetStatus.failed and "NXDOMAIN" in rows["nope"].error
