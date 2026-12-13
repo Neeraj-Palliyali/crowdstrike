@@ -42,27 +42,34 @@ The full Claude Code session is stored locally as JSONL under `~/.claude/project
 ## Where the AI was wrong
 The candidates were logged as they happened (see [`docs/PLAN.md` §10b](docs/PLAN.md)). ✍️ Pick 1–2 and describe how *I* noticed and corrected each.
 
-1. **Crash handling designed with holes.** The first plan:
+1. **Scope creep: CIDR support nobody asked for.** The spec asks for "a set of IP addresses". The AI's first plan added CIDR range input anyway:
+   - expanding ranges into hosts
+   - skipping network and broadcast addresses
+   - a 4,096-target cap sized for expansion
+   - an error for oversized ranges
+
+   *Noticed:* I reviewed the plan doc and asked to change it: `don't support CIDRs just hostnames and IPv4s`. *Fixed:* targets became IPv4 addresses or hostnames only, and the cap dropped to 1,000.
+2. **Crash handling designed with holes.** The first plan:
    - had the worker "finish in-flight targets" on SIGTERM, which a 5-minute deep scan can't do within k8s's 30s grace period;
    - had no fencing on complete, so a stale worker could overwrite results;
    - had no reaper, so a target that ran out of attempts would leave its scan `running` forever.
 
    *Noticed:* my question "what happens if a pod breaks mid run?" made it walk through the failure cases.
-2. **A race it claimed didn't exist, and then a deadlock in its fix.**
+3. **A race it claimed didn't exist, and then a deadlock in its fix.**
    - The plan said "close the scan when no targets remain" was race-free. Under READ COMMITTED, two workers finishing the last two targets together would leave the scan hanging forever.
    - Its fix (`SELECT ... FOR UPDATE` on the scan row) then **deadlocked** against the foreign-key `KEY SHARE` lock taken when inserting results.
 
    *Noticed:* the race came from reviewing the implementation; the deadlock was caught by the end-to-end worker test (`deadlock detected`). *Fixed:* `FOR NO KEY UPDATE`, taken in a separate statement first. A test now reproduces the interleaving deterministically.
-3. **"Top 5000" ports was never checked against the data.** nmap ranks only 4,259 TCP ports. *Noticed:* the generator script failed. *Fixed:* `deep` = all ranked ports plus the extras (my decision).
-4. **The time box.** Its estimates crept to about 4h15m, and it proposed accepting the overrun even though the spec says to cut scope instead. *Noticed:* during the spec cross-check I asked for.
-5. **Wrong tests, not wrong code.** Several of its tests had wrong assumptions:
+4. **"Top 5000" ports was never checked against the data.** nmap ranks only 4,259 TCP ports. *Noticed:* the generator script failed. *Fixed:* `deep` = all ranked ports plus the extras (my decision).
+5. **The time box.** Its estimates crept to about 4h15m, and it proposed accepting the overrun even though the spec says to cut scope instead. *Noticed:* during the spec cross-check I asked for.
+6. **Wrong tests, not wrong code.** Several of its tests had wrong assumptions:
    - async lazy loading in a test (`MissingGreenlet`)
    - a concurrency test measuring the wrong thing
    - a datetime passed into SQL
    - a listener on 127.0.0.1 expected to answer on 127.0.0.2
 
    Each was diagnosed and rewritten. The code was correct in every case.
-6. **A Kustomize `images:` rule in the base** silently skipped a resource added by the overlay. It was caught by rendering and inspecting the manifests before deploying.
+7. **A Kustomize `images:` rule in the base** silently skipped a resource added by the overlay. It was caught by rendering and inspecting the manifests before deploying.
 
 ## Verification
 **Automated:** 89 tests, all passing.

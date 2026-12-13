@@ -457,6 +457,7 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 
 - **Tooling:** Claude Code CLI, model Claude Opus 5.5 (`claude-opus-5-5`), on WSL2. Planning used plan mode and `AskUserQuestion`. No `CLAUDE.md` or `AGENTS.md`. MCP servers (artifacts, docs) were available but not used for code.
 - **Candidate "AI was wrong" examples from planning:**
+  0. **Scope creep: CIDR input.** The spec asks for "a set of IP addresses", but the AI's first plan added CIDR range expansion (with a 4,096 cap and network/broadcast handling). The user asked to change it: "don't support CIDRs just hostnames and IPv4s".
   1. **The worker failure handling had holes.** The first plan said a worker would "finish in-flight targets" on SIGTERM, which a 5-minute deep scan can't do within k8s's 30s grace period. It also had no fencing on complete (a stale worker could write results) and no reaper (a target that ran out of attempts left its scan `running` forever). **Found** when the user asked "what happens if a pod breaks mid run?". **Fixed** with §7a, the fenced complete and the reaper. Release-on-SIGTERM was designed, then cut for time.
   2. **Scope versus the time box.** The AI's estimates grew to about 4h15m and it proposed accepting the overrun, even though the spec says to cut scope rather than overrun. **Found** in this spec cross-check.
   3. **Smaller items:** a DNS-failure bullet landed in the wrong section of the doc. The AI also defaulted to scanning only one IP per hostname and to diffing by hostname; the user overrode both.
