@@ -30,6 +30,7 @@ The time box was 3–4h. Scope was cut up front to fit it. Most important first.
 ### Features
 | Cut / imperfection | With more time |
 |---|---|
+| No SYN scanning (nmap's default half-open scan): we use full TCP connects. SYN needs raw sockets (root / `NET_RAW`) and packet crafting, too much for the time box | A privileged SYN-scan worker pool (e.g. scapy or an nmap/masscan wrapper) behind the same scanner interface: faster and stealthier |
 | No full 65,535-port scan | Chunk rows (above), then a `full` profile |
 | No custom port lists, only `quick` / `deep` | Optional `ports` field and a nullable column |
 | History by IP only, not by hostname | `GET /v1/targets/{hostname}/scans` |
