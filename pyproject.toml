@@ -38,6 +38,8 @@ markers = ["integration: needs Docker (testcontainers Postgres)"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Exported session logs: their code blocks are quoted history, not source to format.
+extend-exclude = ["docs/transcripts"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]

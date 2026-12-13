@@ -13,7 +13,7 @@
 - **Plan first:** [`docs/PLAN.md`](docs/PLAN.md) (decisions, data model, API, failure handling, cuts). I answered every open question before any code was written.
 - **Build:** one step at a time, each tested and committed.
 - **Transcript:** [`docs/transcripts/session-main-2026-12-13.md`](docs/transcripts/session-main-2026-12-13.md) (main session, redacted).
-- **Not in the transcript:** a short follow-up session branched from it after 22:26 made doc fixes and strengthened one test. Its commits are `0249979`, `6be9519`, `6756053` and the one adding this transcript; that branch's transcript isn't included.
+- **Not in the transcript:** a short follow-up session branched from it after 22:26 made doc fixes and strengthened one test. Its commits are every commit from `0249979` (22:29) onward; that branch's transcript isn't included.
 
 **Key prompts** (my words, trimmed; full text in the transcript):
 1. `let's use fastapi, orm sqlalchemy / let's plan this`
