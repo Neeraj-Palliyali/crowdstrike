@@ -412,7 +412,7 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 - The test target can't simulate a *filtered* port (one that drops packets, so the connect times out); it only produces open or closed (RST). With more time, add an iptables DROP rule in a privileged sidecar, or a delay-before-accept mode.
 - A target is the smallest unit of retry. A worker that dies 4 minutes into a `deep` scan loses all of that work; checkpointing per IP or per port chunk would fix this.
 - No per-subnet rate limiting. With more time, add a token bucket per /24, kept in Postgres or Redis and checked before each connect batch.
-- No IPv6. With more time, add `AF_INET6` to the resolver and validator. (CIDR input isn't a cut: the spec asks for a set of IP addresses, not ranges.)
+- No CIDR input and no IPv6 (by design for v1). With more time, expand CIDRs in the API (with a cap) and add `AF_INET6` to the resolver and validator.
 - **No full 65,535-port scan.** `deep` stops at the 4,266 ranked + extra ports. A `full` profile would be a one-line addition, but in practice it needs rate limiting and per-host sharding: a filtered host at a 1s timeout would take about 22 minutes. The next step is to split a target into port-range chunks so several workers can scan one host in parallel.
 - The port ranking is a snapshot of nmap's frequency data. Nothing refreshes it automatically. With more time, regenerate it in CI from a pinned nmap release.
 - Scan history is looked up by IPv4 only. A hostname history endpoint (`GET /v1/targets/{hostname}/scans`, matching on the submitted target) would be the next step; the data already supports it, it just needs an index on `scan_targets(target, completed_at)`.

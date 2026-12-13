@@ -12,7 +12,7 @@ The time box was 3–4 hours. Scope was cut up front to fit it, rather than cut 
 | **No multi-IP demo in kind** | "Scan every IP of a hostname" is proven by tests only, not live. | A headless Service with 2 replicas of the test target. |
 | **No full 65,535-port scan** | `deep` stops at the 4,266 ranked and extra ports. A filtered host would take about 22 minutes at a 1s timeout. | Split a target into port-range chunks so several workers share one host, and add rate limiting. |
 | **No hostname history** | History is looked up by IPv4 only. Scans submitted by hostname are included (`via_targets`). | `GET /v1/targets/{hostname}/scans`, plus an index on `scan_targets(target, completed_at)`. |
-| **No IPv6** | Targets are IPv4 addresses or hostnames resolved to IPv4 (A records). | Add `AF_INET6` to the validator and resolver, and IPv6 ranges to `ALLOWED_CIDRS`. |
+| **No CIDR or IPv6 input** | One target is one address or one name. | Expand CIDRs in the API (with a cap), and add `AF_INET6` to the validator and resolver. |
 
 ## Imperfections tolerated
 | Imperfection | Impact | With more time |

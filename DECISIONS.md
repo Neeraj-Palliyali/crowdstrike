@@ -68,7 +68,7 @@ Internally, those are exactly the exposures an audit should catch. The full list
 **License note:** nmap's data is © Insecure.Com LLC under the Nmap Public Source License. Only the derived ranking of port numbers is committed. Check the license before shipping this commercially.
 
 ## Targets: IPv4 addresses and hostnames
-- This matches the spec ("a set of IP addresses"), plus hostnames. Every input is exactly one target. IPv6 is not supported.
+- No CIDRs and no IPv6. Every input is exactly one target, so there's no fan-out risk.
 - **Hostnames, short names included,** are resolved by the worker at scan time, through the pod's DNS search path.
 - **Every resolved IP is scanned**, up to 32 per hostname.
 - **`ALLOWED_CIDRS`** (RFC1918 + loopback by default) stops this being used as an external scanner:
