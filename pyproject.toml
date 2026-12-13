@@ -1,0 +1,47 @@
+[project]
+name = "portscan"
+version = "0.1.0"
+description = "Internal port scanning service: scan hosts for open interesting TCP ports and track changes over time."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlalchemy[asyncio]>=2.0.36",
+    "asyncpg>=0.30",
+    "alembic>=1.14",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.28",
+    "testcontainers[postgres]>=4.8",
+    "psycopg[binary]>=3.2",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# A deployable service, not a library: no wheel build, run from the repo root.
+package = false
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["integration: needs Docker (testcontainers Postgres)"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
+
+[tool.ruff.lint.isort]
+# The repo's alembic/ migrations dir is not the alembic package.
+known-third-party = ["alembic"]
