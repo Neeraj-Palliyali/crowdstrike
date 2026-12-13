@@ -44,6 +44,6 @@
 ## Reflection
 - **My ideas:** the stack, planning first, IPv4/hostname only, host access, scanning every IP of a hostname, the two scan modes, the controllable test server, the spec cross-check, the cuts, the sync API, storing only the scan type.
 - **The AI's ideas:** the Postgres `SKIP LOCKED` queue, leases and fencing, `INT[]` for ports, problem+json errors, the IP allowlist, the infra ports, the headless test Service.
-- **What I can't fully explain:** Postgres lock-mode details (why `NO KEY UPDATE` avoids the deadlock), and the worker's task-cancellation paths.
+- **What I can't fully explain:** I can explain most of the repo, but not fully parts like testtarget. I know it's set up to test the API and the port probes, but I didn't spend much time on it. I haven't deep dived into the async code, but I know it claims pending targets in batches and a pool of probers works through the ports. I also can't fully explain the race-condition fix (item 4 under where the AI was wrong). This includes Postgres lock-mode details (why `NO KEY UPDATE` avoids the deadlock) and the worker's task-cancellation paths.
 - **What I wouldn't trust it with:** concurrency and locking, scope and time estimates, assumptions about external data, security boundaries, and its own tests.
 - **What one-shot would need:** a spec that settles target types, hostname rules, port profiles, diff pairing and sync vs async, plus failure-mode acceptance tests, a defined test target, details of the local environment, and a hard time budget.
