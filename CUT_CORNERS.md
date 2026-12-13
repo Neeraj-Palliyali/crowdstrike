@@ -9,6 +9,15 @@ The time box was 3–4h. Scope was cut up front to fit it. Most important first.
 | Dev credentials, and Postgres exposed on localhost | Real secrets; no NodePort outside dev |
 | No rate limit per subnet | A token bucket per /24 |
 
+### Features
+| Cut / imperfection | With more time |
+|---|---|
+| No SYN scanning (nmap's default half-open scan): we use full TCP connects. SYN needs raw sockets (root / `NET_RAW`) and packet crafting, too much for the time box | A privileged SYN-scan worker pool (e.g. scapy or an nmap/masscan wrapper) behind the same scanner interface: faster and stealthier |
+| No full 65,535-port scan | Chunk rows (above), then a `full` profile |
+| No custom port lists, only `quick` / `deep` | Optional `ports` field and a nullable column |
+| History by IP only, not by hostname | `GET /v1/targets/{hostname}/scans` |
+| No IPv6 | Add IPv6 to the validator and resolver |
+
 ### Reliability
 | Cut / imperfection | With more time |
 |---|---|
@@ -26,15 +35,6 @@ The time box was 3–4h. Scope was cut up front to fit it. Most important first.
 | No partitioning or retention | Monthly partitions plus a retention policy |
 | No pagination of targets in `GET /v1/scans/{id}` (max 1000) | Keyset pagination |
 | An IP reached by two targets in one scan is scanned twice | Deduplicate per scan |
-
-### Features
-| Cut / imperfection | With more time |
-|---|---|
-| No SYN scanning (nmap's default half-open scan): we use full TCP connects. SYN needs raw sockets (root / `NET_RAW`) and packet crafting, too much for the time box | A privileged SYN-scan worker pool (e.g. scapy or an nmap/masscan wrapper) behind the same scanner interface: faster and stealthier |
-| No full 65,535-port scan | Chunk rows (above), then a `full` profile |
-| No custom port lists, only `quick` / `deep` | Optional `ports` field and a nullable column |
-| History by IP only, not by hostname | `GET /v1/targets/{hostname}/scans` |
-| No IPv6 | Add IPv6 to the validator and resolver |
 
 ### Dev / ops
 | Cut / imperfection | With more time |
