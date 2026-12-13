@@ -20,9 +20,10 @@ class Settings(BaseSettings):
     # Comma-separated CIDRs. Operator config: the API itself does not accept CIDR input.
     allowed_cidrs: str = DEFAULT_ALLOWED_CIDRS
 
-    # Scan profiles (prefix sizes of the ranked port list)
+    # Scan profiles: how many ports to take from the ranked list (0 = all ~4,259 ranked ports).
+    # Infra extras (see app/scanner/ports.py) are always added on top.
     quick_top_n: int = 100
-    deep_top_n: int = 5000
+    deep_top_n: int = 0
 
     # Scanner
     connect_timeout: float = 1.0

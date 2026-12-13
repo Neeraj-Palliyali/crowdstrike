@@ -41,6 +41,9 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC", "SIM"]
+# ASYNC109: per-probe timeouts are a deliberate parameter (each connect gets its own deadline;
+# a caller-side asyncio.timeout around a whole scan would be a different, wrong semantic).
+ignore = ["ASYNC109"]
 
 [tool.ruff.lint.isort]
 # The repo's alembic/ migrations dir is not the alembic package.

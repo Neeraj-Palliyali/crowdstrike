@@ -37,7 +37,7 @@ This is an internal auditing service. It scans hosts for open "interesting" TCP 
 | ORM / DB | **SQLAlchemy 2.0 async** + asyncpg, **Postgres 16**, Alembic | One concurrency model (asyncio) across the API, worker and scanner. Postgres gives `INET`, arrays, partitioning and `SKIP LOCKED`. |
 | Queue | **Postgres table + `FOR UPDATE SKIP LOCKED`** | No extra broker to run. A scan and its jobs are enqueued in **one transaction**, so no job is lost or orphaned. This is good for well over 10k jobs/s on one node, and the queue sits behind an interface so it can be swapped for Kafka or SQS. |
 | Target input | **IPv4 addresses and hostnames only.** No CIDRs, no IPv6. | Every input is exactly one target, so the API needs no expansion logic and has no risk of a huge fan-out. Hostnames are resolved to IPv4 (A records) by the worker; see §7. |
-| Scan profiles | **`quick`** (top 100 ports, the default) and **`deep`** (top 5000) | `quick` suits frequent monitoring, and `deep` is for periodic thorough audits. Scanning all 65,535 ports is a cut. See §6. |
+| Scan profiles | **`quick`** (top 100 + infra extras = 114 ports, the default) and **`deep`** (every port nmap ranks, 4,259, + extras = 4,266) | `quick` suits frequent monitoring, and `deep` is for periodic thorough audits. Scanning all 65,535 ports is a cut. See §6. |
 | Scan technique | **asyncio TCP connect** | Needs no root or `NET_RAW`, so it runs in a locked-down pod. Concurrency and timeouts are bounded. It is easy to test against local sockets. A SYN scan would be faster but needs privileges. |
 | Local k8s | **kind** + **Kustomize** | Runs in Docker, `kind load` avoids needing a registry, and Kustomize is built into kubectl. |
 | Tooling | `uv`, `ruff`, `pytest`, `pytest-asyncio`, `testcontainers` | Locking dependencies is fast, and the tests run against real Postgres, which the `SKIP LOCKED` semantics need. |
@@ -93,7 +93,7 @@ client ───▶ │  api (xN)    │ ─────────────
 | `id` | UUID PK | |
 | `status` | enum `queued \| running \| completed` | There is no scan-level `failed`. Failure is per target, and a scan always completes once every target is `done` or `failed`, so it can never hang. |
 | `profile` | enum `quick \| deep` | |
-| `ports` | `INT[]` | The exact port set used, so the scan stays reproducible after the profiles change. Up to 5000 integers, about 20 KB per scan, which is acceptable. |
+| `ports` | `INT[]` | The exact port set used, so the scan stays reproducible after the profiles change. Up to 4,266 integers, about 17 KB per scan, which is acceptable. |
 | `target_count` | int | |
 | `created_at`, `started_at`, `finished_at` | timestamptz | |
 
@@ -215,8 +215,8 @@ The scan history for **one IPv4 address**, newest first: `scan_id`, `scanned_at`
 
 | Profile | Ports | Typical use | Worst-case time per IP* |
 |---|---|---|---|
-| `quick` (default) | nmap's **top 100** TCP ports, plus the infra ports below that aren't already in it (about 115 in total) | Frequent change monitoring | ~3 s |
-| `deep` | nmap's **top 5000** TCP ports, plus the infra ports | Periodic thorough audit | ~100 s |
+| `quick` (default) | nmap's **top 100** TCP ports, plus the 14 infra ports below that aren't already in it (**114** in total) | Frequent change monitoring | ~3 s |
+| `deep` | **Every TCP port nmap ranks** (4,259 with non-zero open-frequency), plus the 7 infra ports nmap doesn't list (**4,266** in total). The plan originally said "top 5000", but nmap only ranks 4,259; padding to 5,000 would add arbitrary ports. | Periodic thorough audit | ~90 s |
 
 \*A fully filtered host at a 1s connect timeout with 50 connections per host. Hosts that are up and refuse connections finish much faster.
 
@@ -285,7 +285,7 @@ WHERE id = :scan_id AND status <> 'completed'
 - Short names resolve through the worker pod's `/etc/resolv.conf` search domains (Q5).
 - NXDOMAIN (the name doesn't exist) fails the target immediately, with no retry. A timeout or SERVFAIL (a temporary DNS failure) is retried up to `MAX_ATTEMPTS`.
 
-**Lease heartbeat:** a `deep` scan of a hostname with many IPs can run for minutes. For example, 32 filtered IPs × 5000 ports is about 160k connects, which takes around 5 minutes at the global cap of 500. A fixed lease would either expire mid-scan or be uselessly long. Instead, the lease is short (default 60s), and while a target is running a background task extends it every 20s (`UPDATE ... SET lease_expires_at = now() + :lease WHERE id = :id AND worker_id = :me`). If the worker crashes, the heartbeat stops and the target is reclaimed within about a minute. If a heartbeat update matches 0 rows, another worker has taken the target over, so this worker cancels its scan of that target. The fenced complete step is the backstop if the cancellation comes too late.
+**Lease heartbeat:** a `deep` scan of a hostname with many IPs can run for minutes. For example, 32 filtered IPs × 4,266 ports is about 136k connects, which takes around 5 minutes at the global cap of 500. A fixed lease would either expire mid-scan or be uselessly long. Instead, the lease is short (default 60s), and while a target is running a background task extends it every 20s (`UPDATE ... SET lease_expires_at = now() + :lease WHERE id = :id AND worker_id = :me`). If the worker crashes, the heartbeat stops and the target is reclaimed within about a minute. If a heartbeat update matches 0 rows, another worker has taken the target over, so this worker cancels its scan of that target. The fenced complete step is the backstop if the cancellation comes too late.
 
 **Scanning:** `asyncio.wait_for(asyncio.open_connection(ip, port), timeout)`.
 - A successful connect means **open**. Refused, timeout or unreachable means **not open**.
@@ -415,8 +415,8 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 - A target is the smallest unit of retry. A worker that dies 4 minutes into a `deep` scan loses all of that work; checkpointing per IP or per port chunk would fix this.
 - No per-subnet rate limiting. With more time, add a token bucket per /24, kept in Postgres or Redis and checked before each connect batch.
 - No CIDR input and no IPv6 (by design for v1). With more time, expand CIDRs in the API (with a cap) and add `AF_INET6` to the resolver and validator.
-- **No full 65,535-port scan.** `deep` stops at the top 5000. A `full` profile would be a one-line addition, but in practice it needs rate limiting and per-host sharding: a filtered host at a 1s timeout would take about 22 minutes. The next step is to split a target into port-range chunks so several workers can scan one host in parallel.
-- The 5000-port ranking is a snapshot of nmap's frequency data. Nothing refreshes it automatically. With more time, regenerate it in CI from a pinned nmap release.
+- **No full 65,535-port scan.** `deep` stops at the 4,266 ranked + extra ports. A `full` profile would be a one-line addition, but in practice it needs rate limiting and per-host sharding: a filtered host at a 1s timeout would take about 22 minutes. The next step is to split a target into port-range chunks so several workers can scan one host in parallel.
+- The port ranking is a snapshot of nmap's frequency data. Nothing refreshes it automatically. With more time, regenerate it in CI from a pinned nmap release.
 - Scan history is looked up by IPv4 only. A hostname history endpoint (`GET /v1/targets/{hostname}/scans`, matching on the submitted target) would be the next step; the data already supports it, it just needs an index on `scan_targets(target, completed_at)`.
 - If two targets in one scan resolve to the same IP, it is scanned twice. Reads merge the duplicate rows; deduplicating per scan in the worker would remove the redundant work.
 - Hostnames with more than 32 A records are rejected rather than sampled. With more time, make the limit configurable per scan.
@@ -462,6 +462,10 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
   1. **The worker failure handling had holes.** The first plan said a worker would "finish in-flight targets" on SIGTERM, which a 5-minute deep scan can't do within k8s's 30s grace period. It also had no fencing on complete (a stale worker could write results) and no reaper (a target that ran out of attempts left its scan `running` forever). **Found** when the user asked "what happens if a pod breaks mid run?". **Fixed** with §7a, the fenced complete and the reaper. Release-on-SIGTERM was designed, then cut for time.
   2. **Scope versus the time box.** The AI's estimates grew to about 4h15m and it proposed accepting the overrun, even though the spec says to cut scope rather than overrun. **Found** in this spec cross-check.
   3. **Smaller items:** a DNS-failure bullet landed in the wrong section of the doc. The AI also defaulted to scanning only one IP per hostname and to diffing by hostname; the user overrode both.
+- **Caught during the build (step 1–2):**
+  - **"Top 5000" was never checked against the data.** The AI planned a top-5000 `deep` profile; generating it showed nmap ranks only 4,259 TCP ports. Fixed: `deep` = all ranked + extras (4,266), user decision.
+  - **Two AI-written tests were wrong, not the code:** one touched an unloaded relationship (async `MissingGreenlet`); a concurrency test measured server-side connection lifetime instead of client-side in-flight probes, so it "failed" on correct code. Both rewritten; the second now uses a counting fake.
+  - **Evidence for the infra-extras decision:** in nmap's data, Docker API 2375 ranks #1635, Redis #2110, and 6443/10250/etcd/Kafka/Memcached are absent.
 - **Rejected output:** the user rejected leaving plan mode straight into coding ("write it as an md doc first"), and rejected starting the build before this spec cross-check.
 
 ---
@@ -476,7 +480,7 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 | Q4 | What does the diff match hosts on? | ✅ **The scanned IP.** Submitted targets are shown alongside for context. |
 | Q5 | Are short hostnames allowed? | ✅ **Yes.** They resolve through the worker's DNS search domains. |
 | Q6 | What happens to resolved IPs outside `ALLOWED_CIDRS`? | ✅ **Allowed IPs are scanned and the others skipped**, recorded in `skipped_ips` with a warning. If every IP is outside, the target fails. |
-| Q7 | Port coverage | ✅ **Two profiles: `quick` (top 100 + infra extras ≈115, the default) and `deep` (top 5000)**. Custom port lists and a full-range scan are cuts. |
+| Q7 | Port coverage | ✅ **Two profiles: `quick` (top 100 + infra extras = 114, the default) and `deep` (all 4,259 ranked + extras = 4,266)**. Custom port lists and a full-range scan are cuts. |
 | Q7b | Target cap per scan | ✅ **1000 entries per `POST /v1/scans`, for both profiles** (configurable through `MAX_TARGETS`). Larger batches are submitted as several scans. |
 
 ---
@@ -509,7 +513,7 @@ README.md, DECISIONS.md, CUT_CORNERS.md, AI_USAGE.md
 
 **Manual (kind; `make demo` scripts steps 1–5):**
 1. `POST /v1/scans` with the **hostname** `scan-target`. It's a headless Service, so it resolves straight to the pod IP.
-2. Poll `GET /v1/scans/{id}` until it is completed. 22, 80, 443, 6379 and the control port 9000 should be open, and `resolved_ips` should hold the pod IP.
+2. Poll `GET /v1/scans/{id}` until it is completed. 22, 80, 443 and 6379 should be open (the control port 9000 is ranked #141, so only `deep` scans it), and `resolved_ips` should hold the pod IP.
 3. Change the ground truth: `curl -X PUT localhost:9000/ports -d '{"open":[22,80,8080]}'`, which closes 443 and 6379 and opens 8080. Then scan again, this time by **IP**.
 4. `GET /v1/scans/{a}/diff/{b}` should show `closed: [443, 6379]` and `opened: [8080]`.
 5. `GET /v1/hosts/{ip}/scans` should list both scans, because they match on the scanned IP, with `via_targets` showing `scan-target` and the IP. `GET /v1/hosts/scan-target/scans` should return a 422 explaining that history is looked up by IP.
