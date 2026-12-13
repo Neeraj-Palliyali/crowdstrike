@@ -7,14 +7,14 @@
 - **Harness:** Claude Code CLI on WSL2, starting in plan mode
 - **IDE:** VS Code (Pylance, SonarQube)
 - **Config:** no `CLAUDE.md` or `AGENTS.md`; no MCPs used
-- **Time:** about 3h40m (pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m)
+- **Time:** about 3h40m in total: ~2h in the agent session (20:22–22:30, per the transcript) and ~1h40m outside it. Breakdown: pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m.
 
 ## Process
 - **Plan first:** [`docs/PLAN.md`](docs/PLAN.md) (decisions, data model, API, failure handling, cuts). I answered every open question before any code was written.
 - **Build:** one step at a time, each tested and committed.
 - **Transcript:** [`docs/transcripts/session-2026-12-13.md`](docs/transcripts/session-2026-12-13.md) (redacted).
 
-**Key prompts (verbatim):**
+**Key prompts** (my words, trimmed; full text in the transcript):
 1. `let's use fastapi, orm sqlalchemy / let's plan this`
 2. `write it as an md doc first`
 3. `don't support CIDRs just hostnames and IPv4s`
@@ -30,13 +30,14 @@
 1. **Added CIDR support nobody asked for.** The spec says "a set of IP addresses". I spotted it in the plan and had it removed.
 2. **Stored the port list in every scan row.** It added `scans.ports` (an array of up to 4,266 ports per scan), when knowing the scan type (`quick` / `deep`) is enough. I pointed it out and it was dropped in migration `0002`.
 3. **Assumed "top 5000 ports" without checking the data.** nmap only ranks 4,259 ports, which the generator script revealed.
+4. **A race it said didn't exist, then a deadlock in its fix.** The plan claimed "close the scan when no targets remain" was race-free. Two workers finishing the last two targets together would have left the scan stuck forever. Its first fix (`FOR UPDATE` on the scan row) deadlocked against Postgres's foreign-key lock; the end-to-end worker test caught it. Fixed with `FOR NO KEY UPDATE`, and a test reproduces the race deterministically.
 
 ## Verification
 - **Tests:** 91 automated, on real Postgres. They cover the API, the queue (concurrent claims, lease expiry, fencing), the race, and the full scan → change → rescan → diff flow.
 - **In kind:** `make up` and `make demo` (the diff was exact), access to `/docs` and DBeaver, a 403 for a public IP, and migration `0002`.
 - **Chaos test:** I killed a worker mid-scan. Another worker took over after 53s and the scan completed.
 - **My part:**
-  - I tested everything manually: every API endpoint via `/docs`, running scans end to end, and the Postgres tables in DBeaver.
+  - Outside the agent session, I tested everything manually: every API endpoint via `/docs`, running scans end to end, and the Postgres tables in DBeaver.
   - I reviewed the plan and every step, made all design calls, rejected 6 tool calls and interrupted 5 times. In total I sent 51 messages.
 
 ## Reflection

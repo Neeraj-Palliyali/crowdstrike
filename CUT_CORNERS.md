@@ -40,6 +40,8 @@ The time box was 3–4h. Scope was cut up front to fit it. Most important first.
 | Cut / imperfection | With more time |
 |---|---|
 | No metrics or tracing | Prometheus, OpenTelemetry, KEDA autoscaling |
+| Re-running `dev-up.sh` after a code change keeps the old image running: the tag is always `portscan:dev` and `make up` doesn't restart pods. Workaround: `make reload` | Tag images per build (e.g. git SHA) or restart deployments in `make up` |
+| `make info` prints the requested ports, not the real ones, if the cluster was created with different `API_PORT` / `DB_PORT` / `TARGET_CTL_PORT` | Read the actual mappings from `docker port` and warn on mismatch |
 | No docker-compose | Add one for a quick loop without k8s |
 | The test target can't fake filtered ports | A delay-before-accept mode or an iptables rule |
 | nmap port data is a snapshot under the Nmap license | Refresh it in CI after a license review |
