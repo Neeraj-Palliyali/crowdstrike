@@ -1,0 +1,1020 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Port Scan Service",
+    "description": "Scan internal hosts for open interesting TCP ports and track changes over time. Errors are RFC 7807 application/problem+json.",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/v1/scans": {
+      "post": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Submit a scan",
+        "description": "Queues one scan of the given targets. Returns 202 with a Location header; poll GET /v1/scans/{id} until status is 'completed'.",
+        "operationId": "create_scan_v1_scans_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scans/{scan_id}": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Get a scan and its results",
+        "operationId": "get_scan_v1_scans__scan_id__get",
+        "parameters": [
+          {
+            "name": "scan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Scan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/scans/{from_id}/diff/{to_id}": {
+      "get": {
+        "tags": [
+          "scans"
+        ],
+        "summary": "Differences between two scans",
+        "description": "Pairs hosts by scanned IP. Only ports scanned in both scans are compared.",
+        "operationId": "diff_v1_scans__from_id__diff__to_id__get",
+        "parameters": [
+          {
+            "name": "from_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "From Id"
+            }
+          },
+          {
+            "name": "to_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "To Id"
+            }
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this IPv4 address",
+              "title": "Ip"
+            },
+            "description": "Only this IPv4 address"
+          },
+          {
+            "name": "changed_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out hosts with no changes",
+              "default": false,
+              "title": "Changed Only"
+            },
+            "description": "Leave out hosts with no changes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanDiff"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/hosts/{ip}/scans": {
+      "get": {
+        "tags": [
+          "hosts"
+        ],
+        "summary": "All scan results for an IPv4 address",
+        "description": "Matches on the scanned IP, so scans submitted by hostname are included (see via_targets). Keyset-paginated, newest first.",
+        "operationId": "host_history_v1_hosts__ip__scans_get",
+        "parameters": [
+          {
+            "name": "ip",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Ip"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 500,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "next_cursor from the previous page",
+              "title": "Before"
+            },
+            "description": "next_cursor from the previous page"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HostHistory"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness (checks the database)",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Readyz Readyz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "FailedTarget": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "error"
+        ],
+        "title": "FailedTarget"
+      },
+      "FailedTargets": {
+        "properties": {
+          "from": {
+            "items": {
+              "$ref": "#/components/schemas/FailedTarget"
+            },
+            "type": "array",
+            "title": "From"
+          },
+          "to": {
+            "items": {
+              "$ref": "#/components/schemas/FailedTarget"
+            },
+            "type": "array",
+            "title": "To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from",
+          "to"
+        ],
+        "title": "FailedTargets"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HostDiff": {
+        "properties": {
+          "ip": {
+            "type": "string",
+            "title": "Ip"
+          },
+          "opened": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Opened"
+          },
+          "closed": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Closed"
+          },
+          "unchanged": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Unchanged"
+          },
+          "from_targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "From Targets"
+          },
+          "to_targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "To Targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ip",
+          "opened",
+          "closed",
+          "unchanged",
+          "from_targets",
+          "to_targets"
+        ],
+        "title": "HostDiff"
+      },
+      "HostHistory": {
+        "properties": {
+          "ip": {
+            "type": "string",
+            "title": "Ip"
+          },
+          "scans": {
+            "items": {
+              "$ref": "#/components/schemas/HostScan"
+            },
+            "type": "array",
+            "title": "Scans"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Pass as ?before= to get the next (older) page; null on the last page"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ip",
+          "scans",
+          "next_cursor"
+        ],
+        "title": "HostHistory"
+      },
+      "HostScan": {
+        "properties": {
+          "scan_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Scan Id"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ScanProfile"
+          },
+          "scanned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scanned At"
+          },
+          "open_ports": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Open Ports"
+          },
+          "ports_scanned": {
+            "type": "integer",
+            "title": "Ports Scanned"
+          },
+          "via_targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Via Targets",
+            "description": "Submitted targets that led to this IP"
+          }
+        },
+        "type": "object",
+        "required": [
+          "scan_id",
+          "profile",
+          "scanned_at",
+          "open_ports",
+          "ports_scanned",
+          "via_targets"
+        ],
+        "title": "HostScan"
+      },
+      "IpOnlyIn": {
+        "properties": {
+          "ip": {
+            "type": "string",
+            "title": "Ip"
+          },
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Targets"
+          },
+          "open_ports": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Open Ports"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ip",
+          "targets",
+          "open_ports"
+        ],
+        "title": "IpOnlyIn"
+      },
+      "IpResult": {
+        "properties": {
+          "ip": {
+            "type": "string",
+            "title": "Ip"
+          },
+          "open_ports": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Open Ports"
+          },
+          "scanned_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scanned At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ip",
+          "open_ports",
+          "scanned_at"
+        ],
+        "title": "IpResult"
+      },
+      "PortCoverage": {
+        "properties": {
+          "from_profile": {
+            "$ref": "#/components/schemas/ScanProfile"
+          },
+          "to_profile": {
+            "$ref": "#/components/schemas/ScanProfile"
+          },
+          "compared": {
+            "type": "integer",
+            "title": "Compared"
+          },
+          "only_in_from": {
+            "type": "integer",
+            "title": "Only In From"
+          },
+          "only_in_to": {
+            "type": "integer",
+            "title": "Only In To"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_profile",
+          "to_profile",
+          "compared",
+          "only_in_from",
+          "only_in_to"
+        ],
+        "title": "PortCoverage"
+      },
+      "Progress": {
+        "properties": {
+          "pending": {
+            "type": "integer",
+            "title": "Pending",
+            "default": 0
+          },
+          "running": {
+            "type": "integer",
+            "title": "Running",
+            "default": 0
+          },
+          "done": {
+            "type": "integer",
+            "title": "Done",
+            "default": 0
+          },
+          "failed": {
+            "type": "integer",
+            "title": "Failed",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "title": "Progress"
+      },
+      "ScanCreate": {
+        "properties": {
+          "targets": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Targets",
+            "description": "IPv4 addresses or hostnames (short names allowed). No CIDRs, no IPv6."
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ScanProfile",
+            "description": "quick: top 100 + infra ports (114). deep: every ranked port (4,266).",
+            "default": "quick"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "targets"
+        ],
+        "title": "ScanCreate",
+        "examples": [
+          {
+            "profile": "quick",
+            "targets": [
+              "10.0.0.5",
+              "db-01",
+              "scan-target"
+            ]
+          }
+        ]
+      },
+      "ScanDetail": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScanStatus"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ScanProfile"
+          },
+          "port_count": {
+            "type": "integer",
+            "title": "Port Count"
+          },
+          "target_count": {
+            "type": "integer",
+            "title": "Target Count"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "ports": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array",
+            "title": "Ports"
+          },
+          "targets": {
+            "items": {
+              "$ref": "#/components/schemas/TargetOut"
+            },
+            "type": "array",
+            "title": "Targets"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "profile",
+          "port_count",
+          "target_count",
+          "progress",
+          "created_at",
+          "started_at",
+          "finished_at",
+          "ports",
+          "targets"
+        ],
+        "title": "ScanDetail"
+      },
+      "ScanDiff": {
+        "properties": {
+          "from_scan": {
+            "type": "string",
+            "format": "uuid",
+            "title": "From Scan"
+          },
+          "to_scan": {
+            "type": "string",
+            "format": "uuid",
+            "title": "To Scan"
+          },
+          "hosts": {
+            "items": {
+              "$ref": "#/components/schemas/HostDiff"
+            },
+            "type": "array",
+            "title": "Hosts"
+          },
+          "only_in_from": {
+            "items": {
+              "$ref": "#/components/schemas/IpOnlyIn"
+            },
+            "type": "array",
+            "title": "Only In From"
+          },
+          "only_in_to": {
+            "items": {
+              "$ref": "#/components/schemas/IpOnlyIn"
+            },
+            "type": "array",
+            "title": "Only In To"
+          },
+          "failed_targets": {
+            "$ref": "#/components/schemas/FailedTargets"
+          },
+          "port_coverage": {
+            "$ref": "#/components/schemas/PortCoverage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "from_scan",
+          "to_scan",
+          "hosts",
+          "only_in_from",
+          "only_in_to",
+          "failed_targets",
+          "port_coverage"
+        ],
+        "title": "ScanDiff"
+      },
+      "ScanProfile": {
+        "type": "string",
+        "enum": [
+          "quick",
+          "deep"
+        ],
+        "title": "ScanProfile"
+      },
+      "ScanStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "completed"
+        ],
+        "title": "ScanStatus"
+      },
+      "ScanSummary": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ScanStatus"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ScanProfile"
+          },
+          "port_count": {
+            "type": "integer",
+            "title": "Port Count"
+          },
+          "target_count": {
+            "type": "integer",
+            "title": "Target Count"
+          },
+          "progress": {
+            "$ref": "#/components/schemas/Progress"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "status",
+          "profile",
+          "port_count",
+          "target_count",
+          "progress",
+          "created_at",
+          "started_at",
+          "finished_at"
+        ],
+        "title": "ScanSummary"
+      },
+      "TargetKind": {
+        "type": "string",
+        "enum": [
+          "ipv4",
+          "hostname"
+        ],
+        "title": "TargetKind"
+      },
+      "TargetOut": {
+        "properties": {
+          "target": {
+            "type": "string",
+            "title": "Target"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TargetKind"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TargetStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "title": "Attempts"
+          },
+          "resolved_ips": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolved Ips"
+          },
+          "skipped_ips": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped Ips"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings",
+            "default": []
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/IpResult"
+            },
+            "type": "array",
+            "title": "Results"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target",
+          "kind",
+          "status",
+          "attempts",
+          "resolved_ips",
+          "skipped_ips",
+          "error",
+          "completed_at",
+          "results"
+        ],
+        "title": "TargetOut"
+      },
+      "TargetStatus": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "done",
+          "failed"
+        ],
+        "title": "TargetStatus"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Port Scan Service: Design Plan
 
-> **Status:** All design questions decided. Ready to build; no code written yet.
+> **Status:** Built (steps 1–6 committed). Kept as the design record; deviations made during the build are noted inline and in §10b.
 > **Spec:** [`../port-scan-assessment.md`](../port-scan-assessment.md)
 > **Time box:** ~3–4 hours
 
