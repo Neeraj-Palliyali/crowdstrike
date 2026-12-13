@@ -7,7 +7,7 @@
 - **Harness:** Claude Code CLI on WSL2, starting in plan mode
 - **IDE:** VS Code (Pylance, SonarQube)
 - **Config:** no `CLAUDE.md` or `AGENTS.md`; no MCPs used
-- **Time:** about 3h40m in total: ~2h in the agent session (20:22–22:26, per the transcript) and ~1h40m outside it. Breakdown: pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m.
+- **Time:** about 3h40m in total: ~2h in the agent session (20:22–22:26, per the transcript) and ~1h40m outside it. Breakdown: pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m. *(Side note: after the main session, a separate branched session was used only to polish and review the repo: docs, transcript and one test fix, no new features.)*
 
 ## Process
 - **Plan first:** [`docs/PLAN.md`](docs/PLAN.md) (decisions, data model, API, failure handling, cuts). I answered every open question before any code was written.
