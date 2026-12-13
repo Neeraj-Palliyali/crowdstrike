@@ -40,7 +40,7 @@ Ports busy? `API_PORT=8080 DB_PORT=15432 TARGET_CTL_PORT=9900 ./scripts/dev-up.s
 
 ```bash
 uv sync
-make test     # 89 tests (needs Docker for a throwaway Postgres)
+make test     # 91 tests (needs Docker for a throwaway Postgres)
 make lint
 ```
 

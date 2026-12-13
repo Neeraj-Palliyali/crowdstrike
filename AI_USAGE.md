@@ -7,7 +7,7 @@
 - **Harness:** Claude Code CLI on WSL2, starting in plan mode
 - **IDE:** VS Code (Pylance, SonarQube)
 - **Config:** no `CLAUDE.md` or `AGENTS.md`; no MCPs used
-- **Time:** about 1h20m (planning 30m, build 32m, review 18m)
+- **Time:** about 3h40m (pre-plan 30m, planning 30m, build 32m, review 1h, testing 38m, docs 30m)
 
 ## Process
 - **Plan first:** [`docs/PLAN.md`](docs/PLAN.md) (decisions, data model, API, failure handling, cuts). I answered every open question before any code was written.
@@ -32,7 +32,7 @@
 3. **Assumed "top 5000 ports" without checking the data.** nmap only ranks 4,259 ports, which the generator script revealed.
 
 ## Verification
-- **Tests:** 89 automated, on real Postgres. They cover the API, the queue (concurrent claims, lease expiry, fencing), the race, and the full scan → change → rescan → diff flow.
+- **Tests:** 91 automated, on real Postgres. They cover the API, the queue (concurrent claims, lease expiry, fencing), the race, and the full scan → change → rescan → diff flow.
 - **In kind:** `make up` and `make demo` (the diff was exact), access to `/docs` and DBeaver, a 403 for a public IP, and migration `0002`.
 - **Chaos test:** I killed a worker mid-scan. Another worker took over after 53s and the scan completed.
 - **My part:**

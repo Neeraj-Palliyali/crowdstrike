@@ -146,7 +146,7 @@ class ScanResult(Base):
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
-    # Denormalized from scan_targets so diffs and history don't need a join.
+    # Copied from scan_targets so diffs can filter results by scan without joining it.
     scan_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("scans.id", ondelete="CASCADE"), nullable=False
     )
