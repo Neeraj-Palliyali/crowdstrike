@@ -61,15 +61,6 @@ The candidates were logged as they happened (see [`docs/PLAN.md` §10b](docs/PLA
 
    *Noticed:* the race came from reviewing the implementation; the deadlock was caught by the end-to-end worker test (`deadlock detected`). *Fixed:* `FOR NO KEY UPDATE`, taken in a separate statement first. A test now reproduces the interleaving deterministically.
 4. **"Top 5000" ports was never checked against the data.** nmap ranks only 4,259 TCP ports. *Noticed:* the generator script failed. *Fixed:* `deep` = all ranked ports plus the extras (my decision).
-5. **The time box.** Its estimates crept to about 4h15m, and it proposed accepting the overrun even though the spec says to cut scope instead. *Noticed:* during the spec cross-check I asked for.
-6. **Wrong tests, not wrong code.** Several of its tests had wrong assumptions:
-   - async lazy loading in a test (`MissingGreenlet`)
-   - a concurrency test measuring the wrong thing
-   - a datetime passed into SQL
-   - a listener on 127.0.0.1 expected to answer on 127.0.0.2
-
-   Each was diagnosed and rewritten. The code was correct in every case.
-7. **A Kustomize `images:` rule in the base** silently skipped a resource added by the overlay. It was caught by rendering and inspecting the manifests before deploying.
 
 ## Verification
 **Automated:** 89 tests, all passing.
