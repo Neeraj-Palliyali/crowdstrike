@@ -1,0 +1,58 @@
+# A test target whose open ports change at runtime (control API on :9000, see testtarget/).
+#
+# The Service MUST be headless: a ClusterIP Service only forwards ports declared in its spec,
+# so ports opened at runtime would never look open. Headless DNS returns the pod IP and the
+# scanner connects to the pod directly.
+apiVersion: v1
+kind: Service
+metadata:
+  name: scan-target
+spec:
+  clusterIP: None
+  selector:
+    app: scan-target
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: scan-target
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: scan-target
+  template:
+    metadata:
+      labels:
+        app: scan-target
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        # Lets the non-root process bind ports < 1024 (22, 80, 443). A "safe" sysctl,
+        # allowed by default since k8s 1.22.
+        sysctls:
+          - name: net.ipv4.ip_unprivileged_port_start
+            value: "0"
+      containers:
+        - name: scan-target
+          image: portscan
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "testtarget"]
+          env:
+            - name: CONTROL_PORT
+              value: "9000"
+            - name: OPEN_PORTS
+              value: "22,80,443,6379"
+          ports:
+            - containerPort: 9000
+          readinessProbe:
+            httpGet: {path: /ports, port: 9000}
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}

@@ -1,0 +1,23 @@
+# Local kind environment: dev credentials, host access via NodePorts, and a test target.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: portscan
+resources:
+  - ../../base
+  - nodeports.yaml
+  - scan-target.yaml
+# Set here, not in base: an images rule only rewrites resources in its own kustomization,
+# so in base it would miss scan-target (added by this overlay).
+images:
+  - name: portscan
+    newName: portscan
+    newTag: dev
+secretGenerator:
+  # Dev-only credentials, also printed by `make info` (for DBeaver). Never reuse elsewhere.
+  - name: portscan-db
+    literals:
+      - username=scanner
+      - password=scanner
+      - database=scanner
+generatorOptions:
+  disableNameSuffixHash: true

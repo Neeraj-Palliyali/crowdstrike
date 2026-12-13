@@ -1,0 +1,13 @@
+# kind cluster for local development. Host ports are templated by the Makefile
+# (API_PORT, DB_PORT, TARGET_CTL_PORT); extraPortMappings can only be set at creation time,
+# so changing them means `make kind-down kind-up`.
+# Bound to 127.0.0.1 only: the dev DB has well-known credentials. WSL2 forwards localhost
+# to Windows, so DBeaver and browsers on Windows still reach these ports.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - {containerPort: 30080, hostPort: ${API_PORT}, listenAddress: "127.0.0.1"}
+      - {containerPort: 30432, hostPort: ${DB_PORT}, listenAddress: "127.0.0.1"}
+      - {containerPort: 30900, hostPort: ${TARGET_CTL_PORT}, listenAddress: "127.0.0.1"}

@@ -1,0 +1,42 @@
+# Scan workers. Scale horizontally: the Postgres queue (SKIP LOCKED) shares work between them.
+# TCP connect scanning needs no extra capabilities (no NET_RAW), so everything is dropped.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: worker
+  template:
+    metadata:
+      labels:
+        app: worker
+    spec:
+      # No hand-back on shutdown (cut): in-flight targets are reclaimed once their lease expires.
+      terminationGracePeriodSeconds: 30
+      securityContext: {runAsNonRoot: true, runAsUser: 10001}
+      containers:
+        - name: worker
+          image: portscan
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.worker"]
+          envFrom:
+            - configMapRef: {name: portscan-config}
+          env:
+            - name: DB_USER
+              valueFrom: {secretKeyRef: {name: portscan-db, key: username}}
+            - name: DB_PASSWORD
+              valueFrom: {secretKeyRef: {name: portscan-db, key: password}}
+            - name: DB_NAME
+              valueFrom: {secretKeyRef: {name: portscan-db, key: database}}
+            - name: DATABASE_URL
+              value: postgresql://$(DB_USER):$(DB_PASSWORD)@postgres:5432/$(DB_NAME)
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {memory: 512Mi}

@@ -1,0 +1,17 @@
+# Non-secret settings shared by api, worker and migrations (see app/config.py for all knobs).
+# The DB credentials live in the Secret "portscan-db" (provided by the overlay).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portscan-config
+data:
+  LOG_LEVEL: INFO
+  # Internal ranges only. kind pods are 10.244.0.0/16, services 10.96.0.0/12.
+  ALLOWED_CIDRS: "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8"
+  MAX_TARGETS: "1000"
+  GLOBAL_CONCURRENCY: "500"
+  PER_HOST_CONCURRENCY: "50"
+  CONNECT_TIMEOUT: "1.0"
+  LEASE_SECONDS: "60"
+  HEARTBEAT_SECONDS: "20"
+  MAX_ATTEMPTS: "3"
