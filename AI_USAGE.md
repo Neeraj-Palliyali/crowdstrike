@@ -36,7 +36,10 @@
 - **Tests:** 89 automated, on real Postgres. They cover the API, the queue (concurrent claims, lease expiry, fencing), the race, and the full scan → change → rescan → diff flow.
 - **In kind:** `make up` and `make demo` (the diff was exact), access to `/docs` and DBeaver, a 403 for a public IP, and migration `0002`.
 - **Chaos test:** I killed a worker mid-scan. Another worker took over after 53s and the scan completed.
-- **My part:** I reviewed the plan and every step, made all design calls, rejected 5 tool calls and interrupted 4 times. In total I sent 25 messages.
+- **My part:**
+  - I tested everything manually: every API endpoint via `/docs`, running scans end to end, and the Postgres tables in DBeaver.
+  - I reviewed the plan and every step, and made all the design calls.
+  - I rejected 5 tool calls and interrupted 4 times; 25 messages in total.
 
 ## Reflection
 - **My ideas:** the stack, planning first, IPv4/hostname only, host access, scanning every IP of a hostname, the two scan modes, the controllable test server, the spec cross-check, the cuts, the sync API, storing only the scan type.
