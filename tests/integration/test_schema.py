@@ -28,7 +28,7 @@ def test_migration_downgrade_then_upgrade(pg_url):
     command.upgrade(cfg, "head")
 
 
-async def test_orm_roundtrip_with_inet_and_arrays(session):
+async def test_orm_roundtrip_with_inet_and_arrays(async_session):
     scan = Scan(profile=ScanProfile.quick, ports=[22, 80, 443], target_count=1)
     target = ScanTarget(
         target="db-01",
@@ -37,18 +37,18 @@ async def test_orm_roundtrip_with_inet_and_arrays(session):
         skipped_ips=[],
     )
     scan.targets.append(target)
-    session.add(scan)
-    await session.flush()
-    # Add via the session, not target.results: touching an unloaded relationship in async
+    async_session.add(scan)
+    await async_session.flush()
+    # Add via the async_session, not target.results: touching an unloaded relationship in async
     # SQLAlchemy raises MissingGreenlet (no implicit lazy IO).
-    session.add(
+    async_session.add(
         ScanResult(scan_id=scan.id, scan_target_id=target.id, ip="10.0.0.5", open_ports=[22, 80])
     )
-    await session.commit()
+    await async_session.commit()
 
-    session.expunge_all()
+    async_session.expunge_all()
     loaded = (
-        await session.execute(
+        await async_session.execute(
             select(Scan)
             .where(Scan.id == scan.id)
             .options(selectinload(Scan.targets).selectinload(ScanTarget.results))
@@ -69,10 +69,10 @@ async def test_orm_roundtrip_with_inet_and_arrays(session):
     assert str(t.results[0].ip) == "10.0.0.5"
 
 
-async def test_server_defaults_allow_manual_inserts(session):
+async def test_server_defaults_allow_manual_inserts(async_session):
     """Rows inserted outside the ORM (e.g. from DBeaver) get sane defaults."""
     scan_id = (
-        await session.execute(
+        await async_session.execute(
             text(
                 "INSERT INTO scans (id, profile, ports, target_count) "
                 "VALUES (gen_random_uuid(), 'quick', '{22}', 1) RETURNING id"
@@ -80,7 +80,7 @@ async def test_server_defaults_allow_manual_inserts(session):
         )
     ).scalar_one()
     row = (
-        await session.execute(
+        await async_session.execute(
             text(
                 "INSERT INTO scan_targets (scan_id, target, target_kind) "
                 "VALUES (:s, '10.0.0.1', 'ipv4') RETURNING status, attempts"
@@ -91,9 +91,9 @@ async def test_server_defaults_allow_manual_inserts(session):
     assert (row.status, row.attempts) == ("pending", 0)
 
 
-async def test_check_constraint_rejects_unknown_status(session):
+async def test_check_constraint_rejects_unknown_status(async_session):
     with pytest.raises(IntegrityError):
-        await session.execute(
+        await async_session.execute(
             text(
                 "INSERT INTO scans (id, status, profile, ports, target_count) "
                 "VALUES (gen_random_uuid(), 'bogus', 'quick', '{22}', 1)"
@@ -101,12 +101,12 @@ async def test_check_constraint_rejects_unknown_status(session):
         )
 
 
-async def test_target_unique_per_scan(session):
+async def test_target_unique_per_scan(async_session):
     scan = Scan(profile=ScanProfile.quick, ports=[22], target_count=2)
     scan.targets += [
         ScanTarget(target="10.0.0.1", target_kind=TargetKind.ipv4),
         ScanTarget(target="10.0.0.1", target_kind=TargetKind.ipv4),
     ]
-    session.add(scan)
+    async_session.add(scan)
     with pytest.raises(IntegrityError):
-        await session.commit()
+        await async_session.commit()

@@ -2,8 +2,11 @@
 
 from functools import cached_property, lru_cache
 from ipaddress import IPv4Network
+from typing import Annotated
 
+from fastapi import Depends
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import URL, make_url
 
 DEFAULT_ALLOWED_CIDRS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8"
 
@@ -11,7 +14,12 @@ DEFAULT_ALLOWED_CIDRS = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,127.0.0.0/8"
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    database_url: str = "postgresql+asyncpg://scanner:scanner@localhost:5432/scanner"
+    # Driver-agnostic: the API uses psycopg (sync), the worker asyncpg (async). Any of
+    # postgresql://, postgresql+psycopg:// or postgresql+asyncpg:// is accepted.
+    database_url: str = "postgresql://scanner:scanner@localhost:5432/scanner"
+    # API connection pool: FastAPI runs sync endpoints in a 40-thread pool.
+    api_pool_size: int = 10
+    api_max_overflow: int = 20
     log_level: str = "INFO"
 
     # Input limits
@@ -38,6 +46,14 @@ class Settings(BaseSettings):
     claim_batch: int = 10
     poll_interval: float = 1.0
 
+    @property
+    def sync_database_url(self) -> URL:
+        return make_url(self.database_url).set(drivername="postgresql+psycopg")
+
+    @property
+    def async_database_url(self) -> URL:
+        return make_url(self.database_url).set(drivername="postgresql+asyncpg")
+
     @cached_property
     def allowed_networks(self) -> tuple[IPv4Network, ...]:
         return tuple(IPv4Network(c.strip()) for c in self.allowed_cidrs.split(",") if c.strip())
@@ -46,3 +62,6 @@ class Settings(BaseSettings):
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]

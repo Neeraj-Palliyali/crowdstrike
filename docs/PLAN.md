@@ -34,7 +34,7 @@ This is an internal auditing service. It scans hosts for open "interesting" TCP 
 | Area | Choice | Why |
 |---|---|---|
 | Language / API | Python 3.12, **FastAPI** | Typed request and response models, OpenAPI docs for free, async-native. |
-| ORM / DB | **SQLAlchemy 2.0 async** + asyncpg, **Postgres 16**, Alembic | One concurrency model (asyncio) across the API, worker and scanner. Postgres gives `INET`, arrays, partitioning and `SKIP LOCKED`. |
+| ORM / DB | **SQLAlchemy 2.0**, **Postgres 16**, Alembic. **API: sync** (`def` endpoints, psycopg 3, FastAPI threadpool). **Worker: async** (asyncpg). | The API is plain request/response CRUD, so sync is simpler to read and debug and allows lazy loading. The worker is asyncio-native because the scanner is, so claim, scan and complete run in one event loop. Postgres gives `INET`, arrays, partitioning and `SKIP LOCKED`. |
 | Queue | **Postgres table + `FOR UPDATE SKIP LOCKED`** | No extra broker to run. A scan and its jobs are enqueued in **one transaction**, so no job is lost or orphaned. This is good for well over 10k jobs/s on one node, and the queue sits behind an interface so it can be swapped for Kafka or SQS. |
 | Target input | **IPv4 addresses and hostnames only.** No CIDRs, no IPv6. | Every input is exactly one target, so the API needs no expansion logic and has no risk of a huge fan-out. Hostnames are resolved to IPv4 (A records) by the worker; see §7. |
 | Scan profiles | **`quick`** (top 100 + infra extras = 114 ports, the default) and **`deep`** (every port nmap ranks, 4,259, + extras = 4,266) | `quick` suits frequent monitoring, and `deep` is for periodic thorough audits. Scanning all 65,535 ports is a cut. See §6. |
@@ -42,13 +42,11 @@ This is an internal auditing service. It scans hosts for open "interesting" TCP 
 | Local k8s | **kind** + **Kustomize** | Runs in Docker, `kind load` avoids needing a registry, and Kustomize is built into kubectl. |
 | Tooling | `uv`, `ruff`, `pytest`, `pytest-asyncio`, `testcontainers` | Locking dependencies is fast, and the tests run against real Postgres, which the `SKIP LOCKED` semantics need. |
 
-### Async vs sync SQLAlchemy
-We chose async. The core workload is concurrent asyncio TCP connects, so the worker can claim, scan and write inside a single event loop. That avoids mixing asyncio scanning with threaded DB calls. The costs:
-- Relationships must be loaded explicitly with `selectinload`, because lazy loading isn't allowed.
-- `env.py` needs the async Alembic setup.
-- Test fixtures need more care.
-
-The queries in this service are simple, so those costs are small.
+### Sync API, async worker (changed during step 3)
+Planning chose async SQLAlchemy everywhere. During step 3 the user switched **the API to sync**: plain `def` endpoints with a sync `Session` (psycopg 3), which FastAPI runs in its threadpool (40 threads by default; the API pool is sized at 10 + 20 overflow).
+- **Why:** the API is simple CRUD. Sync code is easier to read, debug and test (TestClient), and avoids async pitfalls such as `MissingGreenlet` on lazy loads, which already caught two AI-written tests.
+- **Worker stays async (asyncpg):** the scanner is asyncio, and one event loop runs claim, scan, heartbeat and complete.
+- **Cost:** two drivers, built from one driver-agnostic `DATABASE_URL`. Alembic uses the sync driver.
 
 ---
 
