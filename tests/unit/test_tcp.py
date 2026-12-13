@@ -93,3 +93,27 @@ async def test_global_and_per_host_caps_are_respected(monkeypatch):
     assert a == b == list(range(0, 40, 2))
     assert peak["a"] == 3 and peak["b"] == 3  # per-host cap reached, never exceeded
     assert peak["total"] == 5  # global cap reached, never exceeded
+
+
+async def test_task_count_stays_flat_for_large_port_lists(monkeypatch):
+    """One task per port would create 4,266 tasks for a deep scan; the pool keeps it at 50."""
+    peak_tasks = 0
+
+    async def fake_check(ip, port, timeout):
+        nonlocal peak_tasks
+        peak_tasks = max(peak_tasks, len(asyncio.all_tasks()))
+        await asyncio.sleep(0)
+        return port == 4242
+
+    monkeypatch.setattr(tcp, "check_port", fake_check)
+    found = await scan_host(
+        "h", list(range(1, 4267)), timeout=1, global_sem=asyncio.Semaphore(500), per_host_limit=50
+    )
+    assert found == [4242]
+    assert peak_tasks <= 50 + 1  # 50 probers + the test's own task
+
+
+async def test_empty_port_list():
+    assert (
+        await scan_host("h", [], timeout=1, global_sem=asyncio.Semaphore(1), per_host_limit=5) == []
+    )

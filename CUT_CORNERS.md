@@ -6,7 +6,7 @@ The time box was 3–4h. Scope was cut up front to fit it.
 |---|---|
 | No hand-back on shutdown: a deploy delays running scans up to 60s and uses one retry | Release in-flight targets on SIGTERM |
 | No custom port lists, only `quick` / `deep` | Optional `ports` field and a nullable column |
-| No full 65,535-port scan | Split one host's ports across workers, with rate limiting |
+| One worker scans a whole target: a `deep` hostname with many IPs takes minutes on one worker, and a crash loses all of it. No full 65,535-port scan for the same reason | Split work into chunk rows: resolve once, then one row per (IP, port range, e.g. 500 ports); cap running chunks per IP so workers don't gang up on one host; merge chunk results on read. ~15–25 min with AI, but it touches the trickiest locking code |
 | History by IP only, not by hostname | `GET /v1/targets/{hostname}/scans` |
 | No IPv6 | Add IPv6 to the validator and resolver |
 | No docker-compose | Add one for a quick loop without k8s |

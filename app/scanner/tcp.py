@@ -30,15 +30,19 @@ async def scan_host(
 ) -> list[int]:
     """Scan ``ports`` on one IP; returns the open ports, sorted.
 
-    Two caps: ``per_host_limit`` stops us hammering a single machine, and ``global_sem``
-    (shared across every host a worker is scanning) bounds total sockets in flight.
-    The per-host slot is taken first so waiting tasks don't hold global slots.
+    A fixed pool of ``per_host_limit`` probers pulls ports from one shared iterator, so
+    memory stays flat however many ports there are (one task per port meant ~1.4M tasks
+    for a batch of large deep scans). The pool size is also the per-host cap, and
+    ``global_sem`` (shared across every host a worker scans) bounds total sockets.
     """
-    host_sem = asyncio.Semaphore(per_host_limit)
+    pending = iter(ports)  # shared: asyncio is single-threaded, next() can't race
+    found: list[int] = []
 
-    async def probe(port: int) -> int | None:
-        async with host_sem, global_sem:
-            return port if await check_port(ip, port, timeout) else None
+    async def prober() -> None:
+        for port in pending:
+            async with global_sem:
+                if await check_port(ip, port, timeout):
+                    found.append(port)
 
-    results = await asyncio.gather(*(probe(p) for p in ports))
-    return sorted(p for p in results if p is not None)
+    await asyncio.gather(*(prober() for _ in range(min(per_host_limit, len(ports)))))
+    return sorted(found)
